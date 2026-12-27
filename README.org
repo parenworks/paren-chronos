@@ -1,9 +1,11 @@
 #+title: Paren Chronos - dates and time zones
 
-Common Lisp prototype, not an iCalendar implementation. No connection to
-the JavaScript Chronos library. Dates and recurrence need only Common Lisp.
-Time zones need SBCL and the system's zone files. The name and distribution
-licence are not settled.
+An early Common Lisp library for calendar dates, repeating dates and time zones.
+It is not an iCalendar implementation and has no connection to the JavaScript
+Chronos library. Dates and recurrence need only Common Lisp. Time zones need
+SBCL and the system's zone files. The interface may still change.
+
+MIT License, see [[file:LICENSE][LICENSE]]. Questions are welcome in [[https://web.libera.chat/#paren.works][#paren.works]] on Libera.Chat.
 
 Time zone files are read by [[https://github.com/codelisperer/ouranos][aion/tz]] by Bob Calco, included under the MIT
 License. See [[file:NOTICES.org][NOTICES.org]].

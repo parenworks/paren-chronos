@@ -1,0 +1,22 @@
+#+title: Third-party code
+
+* aion/tz
+
+Paren Chronos reads time zones with aion/tz by Bob Calco, from the Ouranos
+project. It is used under the MIT License, Copyright (c) 2026 Bob Calco. The
+full licence is in [[file:vendor/aion-tz/LICENSE][vendor/aion-tz/LICENSE]] and must stay with these files.
+
+- Source: https://github.com/codelisperer/ouranos, directory =aion/src/tz=
+- Commit: =b95a6bd11b5fb43a48bf215c2bc3259b80903a54= (22 December 2026)
+- Copied: 26 December 2026, unmodified
+
+#+begin_example
+3aab3bd78c4f4fc79860185c26074a6ed03161b8139881d7444aad46b397803c  packages.lisp
+b9401cadf34bd45e20cf4fde956234c11d5083cf2534a1f554ebdc1ba43656bc  tz.lisp
+b6a4564d0ed5a393628c5a96ec915c7e2f5f52f5998236fef57d90165727f141  LICENSE
+#+end_example
+
+Our own code is in =zones.lisp=. Make changes there, not in the copied files.
+To update, copy the same three files from a newer commit, change the details
+above and run =tools/compare-zones.py=. Do not load the full Ouranos =aion/tz=
+system in the same image: both define the package =AION/TZ=.

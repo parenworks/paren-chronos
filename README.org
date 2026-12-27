@@ -1,0 +1,91 @@
+#+title: Paren Chronos - dates and time zones
+
+Common Lisp prototype, not an iCalendar implementation. No connection to
+the JavaScript Chronos library. Dates and recurrence need only Common Lisp.
+Time zones need SBCL and the system's zone files. The name and distribution
+licence are not settled.
+
+Time zone files are read by [[https://github.com/codelisperer/ouranos][aion/tz]] by Bob Calco, included under the MIT
+License. See [[file:NOTICES.org][NOTICES.org]].
+
+From this directory:
+
+#+begin_src sh
+sbcl --no-sysinit --no-userinit --non-interactive \
+  --eval '(require :asdf)' \
+  --eval '(asdf:load-asd (truename "paren-chronos.asd"))' \
+  --eval '(asdf:test-system "paren-chronos")'
+#+end_src
+
+Load =paren-chronos= for dates, =paren-chronos/recurrence= for repeating dates
+and =paren-chronos/zones= for clock times.
+A fixed day is an integer, not an instant. 1 means Gregorian 0001-01-01.
+Supported years are 1 through 9999. ISO Monday is 1 and Sunday is 7.
+Date decompositions return three values, year first.
+
+#+begin_src lisp
+(let ((start (paren-chronos:fixed-date 2026 1 30))
+      (end (paren-chronos:fixed-date 2026 4 1)))
+  (loop for day in (paren-chronos/recurrence:occurrences start :monthly end :ordinal -1)
+        collect (multiple-value-list (paren-chronos:gregorian-date day))))
+;; => ((2026 1 30) (2026 2 27) (2026 3 27))
+#+end_src
+
+=occurrences= takes a mandatory exclusive end (up to 3652060). Its optional
+=:from= is inclusive. Frequency is one of =:daily=, =:weekly=, =:monthly=
+or =:yearly=. Use an integer =:interval=, and optionally either inclusive
+=:until= or =:count= including the anchor. Missing dates do not count.
+The =:exclude= list removes entries after counting, without replacements.
+The default 10,000 period budget includes filtered and invalid candidates.
+Exceeding the budget signals an error rather than returning a partial list.
+
+For monthly rules, an ordinal between -5 and 5, excluding zero, selects the
+same weekday as the anchor, which must itself match. A missing fifth weekday
+returns no occurrence. This is intentionally stricter than a generic
+weekday-offset helper. =add-months= requires explicit =:missing :clamp= or
+=:missing :skip= to avoid an error at month end. Recurrence always skips.
+
+* Time zones
+
+An instant is a Common Lisp universal time. The last Friday of the month at
+09:00 in London:
+
+#+begin_src lisp
+(let ((london (paren-chronos/zones:find-zone "Europe/London")))
+  (loop for day in (paren-chronos/recurrence:occurrences
+                    (paren-chronos:fixed-date 2026 1 30) :monthly
+                    (paren-chronos:fixed-date 2026 5 1) :ordinal -1)
+        collect (paren-chronos/zones:zone-instant london day 9 0)))
+;; 09:00 UTC in January, February and March, then 08:00 UTC in April
+#+end_src
+
+=zone-instant= also returns =:unique=, =:skipped= or =:repeated=. Clocks going
+forward skip some times and going back repeat some. The defaults follow RFC
+5545, section 3.3.5, and suit imported events. When a person picks a time, check
+the second value and tell them, or pass =:error=.
+
+| Argument | Choices |
+|----------+---------|
+| =:skipped= | =:before= (default, offset before the change), =:change= (moment of the change), =:error= |
+| =:repeated= | =:first= (default), =:second=, =:error= |
+
+=zone-time= turns an instant back into a day, hour, minute, second, offset and
+abbreviation. =day-start= gives the first instant of a day. That is not always
+midnight: Amman's 25 February 2022 began at 01:00. It returns NIL for a day the
+zone skipped, such as 30 December 2011 in Samoa.
+
+=find-zone= reads the current system files. To use the rules known at an earlier
+time, keep the zone file's bytes and pass them to =parse-tzif=.
+
+Before a release, compare all zones to the year 2100 with Python and zdump:
+
+#+begin_src sh
+python3 tools/compare-zones.py
+#+end_src
+
+* Not included
+
+No calendar file parser, network, persistence, holiday authority or invitation
+handling. No Emacs or CALENDRICA sources are bundled. The
+calendar conventions follow Reingold and Dershowitz, /Calendrical Calculations/,
+and the date-only subset of RFC 5545, sections 3.3.10 and 3.8.5.

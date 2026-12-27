@@ -2,7 +2,7 @@
   :description "Civil dates and ISO week dates on an integer day axis"
   :author "Glenn Thompson"
   :license "MIT"
-  :version "0.0.2"
+  :version "0.0.3"
   :components ((:file "civil"))
   :in-order-to ((test-op (test-op "paren-chronos/tests"))))
 
@@ -24,9 +24,17 @@
   :depends-on ("paren-chronos" "paren-chronos/aion-tz")
   :components ((:file "zones")))
 
+;; Reads calendar files and invitations. Sends, fetches and stores nothing.
+(asdf:defsystem "paren-chronos/icalendar"
+  :license "MIT"
+  :depends-on ("paren-chronos/zones")
+  :serial t
+  :components ((:file "rules") (:file "icalendar")))
+
 (asdf:defsystem "paren-chronos/tests"
   :license "MIT"
-  :depends-on ("paren-chronos/recurrence" "paren-chronos/zones")
-  :components ((:file "tests"))
+  :depends-on ("paren-chronos/recurrence" "paren-chronos/icalendar")
+  :components ((:file "tests") (:file "tests-icalendar"))
   :perform (test-op (op system)
-             (uiop:symbol-call :paren-chronos/tests :run)))
+             (uiop:symbol-call :paren-chronos/tests :run)
+             (uiop:symbol-call :paren-chronos/tests-icalendar :run)))

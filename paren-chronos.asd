@@ -31,10 +31,17 @@
   :serial t
   :components ((:file "rules") (:file "icalendar")))
 
+;; As-of projection under kept zone rules and idempotent reminder delivery thunk.
+(asdf:defsystem "paren-chronos/delivery"
+  :license "MIT"
+  :depends-on ("paren-chronos/icalendar")
+  :components ((:file "delivery")))
+
 (asdf:defsystem "paren-chronos/tests"
   :license "MIT"
-  :depends-on ("paren-chronos/recurrence" "paren-chronos/icalendar")
-  :components ((:file "tests") (:file "tests-icalendar"))
+  :depends-on ("paren-chronos/recurrence" "paren-chronos/delivery")
+  :components ((:file "tests") (:file "tests-icalendar") (:file "tests-delivery"))
   :perform (test-op (op system)
              (uiop:symbol-call :paren-chronos/tests :run)
-             (uiop:symbol-call :paren-chronos/tests-icalendar :run)))
+             (uiop:symbol-call :paren-chronos/tests-icalendar :run)
+             (uiop:symbol-call :paren-chronos/tests-delivery :run)))

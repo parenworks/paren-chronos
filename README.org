@@ -120,6 +120,21 @@ Refused for now: hourly or more frequent rules, =BYHOUR= and similar parts,
 extra dates and non-Gregorian calendars. To-do items and journals are listed as
 not shown. Alarms, attachments and attendees are not read. Keep the original file.
 
+* As-of projections and reminder delivery
+
+Load =paren-chronos/delivery= when a node needs historical time-zone replay or
+rollback-safe reminder scheduling.
+
+- =project-as-of= replays raw immutable calendar payloads with an explicit
+  =:zone-lookup= (such as =parse-tzif= on kept zone bytes), so "what did we
+  project under the February rules?" and "what do the revised rules give?" can
+  both be answered from the same stored invitation.
+- =make-reminder-thunk= returns a nullary callable returning its next-fire
+  universal time or =NIL= (matching Valis's scheduler contract). Every wake
+  recomputes from durable state, skips cancelled occurrences, and checks
+  =delivery-key= before delivering so clock rollbacks and early wakes never
+  produce duplicate reminders.
+
 * Not included
 
 No replies to invitations, network, persistence or holiday authority. No Emacs

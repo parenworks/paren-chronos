@@ -247,14 +247,14 @@
         when zone return zone
         while slash))
 
-(defun zone-finder (calendar)
+(defun zone-finder (calendar &optional (lookup #'system-zone))
   (let ((supplied (remove "VTIMEZONE" (component-children calendar) :key #'component-name :test-not #'string=)) (known nil))
     (lambda (name)
       (let ((entry (or (assoc name known :test #'string=)
                        (let ((component (find name supplied :key (lambda (c) (text-of c "TZID")) :test #'equal)))
                          (first (push (if component
                                           (list name (supplied-zone component) t)
-                                          (list name (or (system-zone name) (unsupported "the time zone ~S, which is not described" name)) nil))
+                                          (list name (or (funcall lookup name) (unsupported "the time zone ~S, which is not described" name)) nil))
                                       known))))))
         (values (second entry) (third entry))))))
 
@@ -295,9 +295,11 @@
                   :excluded-keys (loop for p in (all component "EXDATE") append (mapcar #'identity-of (moments p zones)))
                   :summary (text-of component "SUMMARY") :location (text-of component "LOCATION") :cancelled cancelled))))
 
-(defun read-calendar (source)
+(defun read-calendar (source &key (zone-lookup #'system-zone))
   "Read SOURCE, octets or a string, into messages: one for each VCALENDAR. Events that
-cannot be read exactly become problems. Signals an error if the file itself is broken."
+cannot be read exactly become problems. Signals an error if the file itself is broken.
+ZONE-LOOKUP maps a TZID string to a zone (defaulting to the host's current zone files);
+pass a lookup backed by PARSE-TZIF on kept bytes to reproduce an earlier rule set."
   (let ((octets (if (stringp source) (sb-ext:string-to-octets source :external-format :utf-8)
                     (coerce source '(simple-array (unsigned-byte 8) (*))))))
     (when (> (length octets) *octet-limit*) (invalid "This calendar is too large."))
@@ -307,7 +309,7 @@ cannot be read exactly become problems. Signals an error if the file itself is b
       (loop for calendar in calendars
             unless (string= "VCALENDAR" (component-name calendar)) do (invalid "Expected a calendar, found ~A." (component-name calendar))
             collect (let* ((method (let ((m (text-of calendar "METHOD"))) (when m (string-upcase m))))
-                           (scale (text-of calendar "CALSCALE")) (zones (zone-finder calendar)) (events nil) (problems nil))
+                           (scale (text-of calendar "CALSCALE")) (zones (zone-finder calendar zone-lookup)) (events nil) (problems nil))
                       (when (and scale (string-not-equal scale "GREGORIAN")) (unsupported "the ~A calendar" scale))
                       (dolist (child (component-children calendar))
                         (cond ((string= "VTIMEZONE" (component-name child)))
@@ -413,16 +415,16 @@ edits are reported, not applied."
           (pushnew extra starts :key #'identity-of :test #'equal))
         (values starts notes)))))
 
-(defun zone-notes (moment)
-  "Say when the invitation's own time zone rules give another time than this computer's."
+(defun zone-notes (moment &optional (lookup #'system-zone))
+  "Say when the invitation's own time zone rules give another time than LOOKUP's."
   (when (and (eq :zoned (moment-kind moment)) (moment-supplied moment))
-    (let ((ours (system-zone (moment-name moment))) (copy (copy-moment moment)))
+    (let ((ours (funcall lookup (moment-name moment))) (copy (copy-moment moment)))
       (when ours
         (setf (moment-zone copy) ours)
         (unless (= (moment-instant copy nil) (moment-instant moment nil))
           (list (format nil "The invitation's rules for ~A give a different time from this computer's." (moment-name moment))))))))
 
-(defun series-between (uid series from to viewer)
+(defun series-between (uid series from to viewer &optional (lookup #'system-zone))
   (let* ((master (series-master series)) (changed (series-changed series)) (used nil) (found nil) (problems nil)
          (cancelled-all (and master (event-cancelled master))))
     (labels ((show (event start status original notes)
@@ -433,7 +435,7 @@ edits are reported, not applied."
                                           :summary (or (event-summary event) (and master (event-summary master)))
                                           :location (event-location event) :all-day (eq :date (moment-kind start))
                                           :original (when original (moment-instant original viewer))
-                                          :notes (append (when (series-doubt series) (list (series-doubt series))) notes (zone-notes start)))
+                                          :notes (append (when (series-doubt series) (list (series-doubt series))) notes (zone-notes start lookup)))
                          found))))
              (show-change (event original key)
                (push key used)
@@ -459,14 +461,14 @@ edits are reported, not applied."
                  (show-change event nil key)))
     (values found problems)))
 
-(defun agenda-between (agenda from to viewer)
+(defun agenda-between (agenda from to viewer &key (zone-lookup #'system-zone))
   "Occurrences that overlap the instants FROM and TO, in order, and a list of problems.
 Dates and floating times are read in the zone VIEWER. Cancelled meetings are included
-with the status :CANCELLED."
+with the status :CANCELLED. ZONE-LOOKUP is used to check supplied VTIMEZONE rules."
   (let ((found nil) (problems nil))
     (loop for uid being the hash-keys of agenda using (hash-value series)
           do (handler-case
-                 (multiple-value-bind (new trouble) (series-between uid series from to viewer)
+                 (multiple-value-bind (new trouble) (series-between uid series from to viewer zone-lookup)
                    (setf found (append new found) problems (append trouble problems)))
                (error (c) (push (make-problem :uid uid :what (princ-to-string c)) problems))))
     (values (sort found (lambda (a b) (or (< (occurrence-start a) (occurrence-start b))
